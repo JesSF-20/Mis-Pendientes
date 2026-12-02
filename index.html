@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" href="data:," />
+  <title>Organizador de Proyectos — JS Creative Studio</title>
+  <!-- Hoja de estilos separada -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <!-- ===== Cabecera de marca ===== -->
+  <header class="header">
+    <div class="container header-inner">
+      <div class="brand">
+        <img src="img/logo.png" alt="Logo circular de JS Creative Studio con el monograma JS en degradado"
+          class="brand-logo" />
+        <div>
+          <p class="brand-name">JS <span class="tracking">CREATIVE</span> <span
+              class="tracking brand-blue">STUDIO</span></p>
+          <p class="brand-tagline">DISEÑO. DESARROLLO. <span class="gradient-text">INNOVACIÓN.</span></p>
+          <p class="brand-sub">Organizador de proyectos del estudio</p>
+        </div>
+      </div>
+
+      <div class="summary">
+        <div>
+          <div class="summary-num" id="activeCount">0</div>
+          <p class="summary-label" id="activeLabel">proyectos por entregar</p>
+        </div>
+        <div class="summary-badges" id="summaryBadges"></div>
+      </div>
+      <p class="next-due" id="nextDue" hidden></p>
+    </div>
+  </header>
+
+  <main class="container main">
+    <!-- ===== Mis servicios ===== -->
+    <section aria-label="Mis servicios">
+      <div class="section-head">
+        <span class="section-bar" aria-hidden="true"></span>
+        <h2 class="section-title">MIS SERVICIOS</h2>
+      </div>
+      <div class="services-grid" id="servicesGrid"></div>
+
+      <div class="services-banner">
+        <div class="services-banner-img">
+          <img src="img/servicios.jpeg"
+            alt="Imagen de servicios de JS Creative Studio: Diseño Web, Desarrollo Web, Diseño Gráfico y Programación"
+            loading="lazy" />
+        </div>
+        <div class="services-banner-text">
+          <span class="icon-circle green-soft green-text" id="rocketIcon"></span>
+          <p><strong class="green-text">PASIÓN POR EL DISEÑO.</strong> <strong>ENFOQUE EN LA TECNOLOGÍA.</strong>
+            <span class="block dim small">Transformo ideas en experiencias digitales.</span>
+          </p>
+        </div>
+      </div>
+
+      <a class="web-cta" href="https://jessf-20.github.io/" target="_blank" rel="noreferrer">
+        <span class="web-cta-icon" id="globeIcon"></span>
+        <span class="web-cta-text">
+          <span class="web-cta-title">¡VISITA MI PÁGINA WEB!</span>
+          <span class="web-cta-sub">jessf-20.github.io — conoce mi trabajo, proyectos y servicios</span>
+        </span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </section>
+
+    <!-- ===== Búsqueda y filtros ===== -->
+    <div class="search-box">
+      <span class="search-icon" aria-hidden="true">🔍</span>
+      <input type="search" id="searchInput" aria-label="Buscar proyectos"
+        placeholder="Buscar por proyecto, cliente o nota…" />
+    </div>
+    <div class="chips" id="typeFilters" role="group" aria-label="Filtrar por tipo de trabajo"></div>
+
+    <!-- ===== Pestañas ===== -->
+    <div class="tabs" role="tablist" aria-label="Ver proyectos por estado">
+      <button type="button" role="tab" id="tabActivos" aria-selected="true" class="tab active">Pendientes (0)</button>
+      <button type="button" role="tab" id="tabEntregados" aria-selected="false" class="tab">Entregados (0)</button>
+    </div>
+
+    <p class="error-banner" id="actionError" hidden></p>
+    <div id="content"></div>
+
+    <!-- ===== Cierre de marca ===== -->
+    <footer class="footer">
+      <p class="footer-item"><span class="icon-circle pink-soft pink-text">♥</span> Gracias por apoyar el talento y los
+        proyectos locales.</p>
+      <p class="footer-item"><span class="icon-circle yellow-soft yellow-text">💡</span> Transformo ideas en
+        experiencias digitales.</p>
+      <p class="footer-brand">&lt;/&gt; JS Creative Studio</p>
+    </footer>
+  </main>
+
+  <button type="button" id="newProjectBtn" class="fab" aria-label="Agregar proyecto">＋ Nuevo proyecto</button>
+
+  <!-- ===== Formulario (modal) ===== -->
+  <div class="modal" id="modal" hidden>
+    <button type="button" class="modal-backdrop" id="modalBackdrop" aria-label="Cerrar formulario"></button>
+    <form class="modal-card" id="projectForm">
+      <div class="modal-head">
+        <h2 id="formTitle">Nuevo proyecto</h2>
+        <button type="button" class="close-btn" id="closeFormBtn" aria-label="Cerrar">✕</button>
+      </div>
+
+      <label for="fTitle">Nombre del proyecto *</label>
+      <input id="fTitle" placeholder="Ej. Página web para cafetería" autocomplete="off" />
+      <p class="field-error" id="titleError" hidden>Escribe el nombre del proyecto</p>
+
+      <label for="fClient">Cliente</label>
+      <input id="fClient" placeholder="Ej. Panadería La Espiga" autocomplete="off" />
+
+      <span class="field-label">Tipo de trabajo</span>
+      <div class="type-grid" id="typeGrid" role="group" aria-label="Tipo de trabajo"></div>
+
+      <label for="fDue">Fecha de entrega</label>
+      <input id="fDue" type="date" aria-label="Fecha de entrega" />
+
+      <span class="field-label">Prioridad</span>
+      <div class="pill-row" id="priorityRow" role="group" aria-label="Prioridad"></div>
+
+      <div id="statusBlock" hidden>
+        <span class="field-label">Estado</span>
+        <div class="pill-row" id="statusRow" role="group" aria-label="Estado"></div>
+      </div>
+
+      <label for="fNotes">Notas</label>
+      <textarea id="fNotes" rows="3" placeholder="Detalles, adelantos, lo que falta por entregar…"></textarea>
+
+      <button type="submit" class="submit-btn" id="submitBtn">Agregar proyecto</button>
+    </form>
+  </div>
+
+  <!-- Lógica separada -->
+  <script src="script.js"></script>
+</body>
+
+</html>
