@@ -12,6 +12,23 @@
 </head>
 
 <body>
+  <!-- Acceso y sincronización en la nube -->
+  <section class="auth-screen" id="authScreen">
+    <form class="auth-card" id="authForm">
+      <img src="img/logo.png" alt="JS Creative Studio" class="auth-logo" />
+      <p class="auth-kicker">JS CREATIVE STUDIO</p>
+      <h1>Mis Pendientes</h1>
+      <p class="auth-description">Inicia sesión para consultar y sincronizar tus proyectos desde cualquier dispositivo.</p>
+      <label for="authEmail">Correo electrónico</label>
+      <input id="authEmail" type="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" required />
+      <label for="authPassword">Contraseña</label>
+      <input id="authPassword" type="password" autocomplete="current-password" placeholder="Tu contraseña" minlength="6" required />
+      <button class="submit-btn" id="authSubmit" type="submit">Iniciar sesión</button>
+      <button class="auth-secondary" id="createAccountBtn" type="button">Crear una cuenta</button>
+      <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+  <div id="appShell" hidden>
   <!-- ===== Cabecera de marca ===== -->
   <header class="header">
     <div class="container header-inner">
@@ -34,6 +51,7 @@
         <div class="summary-badges" id="summaryBadges"></div>
       </div>
       <p class="next-due" id="nextDue" hidden></p>
+      <button type="button" class="signout-btn" id="signOutBtn">Cerrar sesión</button>
     </div>
   </header>
 
@@ -136,6 +154,9 @@
     </form>
   </div>
 
+  </div>
+  <!-- Cliente oficial de Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Lógica separada -->
   <script src="script.js"></script>
 </body>

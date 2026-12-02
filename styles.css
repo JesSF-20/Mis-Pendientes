@@ -1049,3 +1049,35 @@ img {
     transition: none !important;
   }
 }
+
+/* Acceso a Mis Pendientes */
+.auth-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: var(--bg);
+}
+.auth-screen[hidden], #appShell[hidden] { display: none !important; }
+.auth-card {
+  width: min(100%, 25rem);
+  padding: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: 0 18px 55px rgba(38, 48, 59, .12);
+}
+.auth-logo { width: 5rem; height: 5rem; object-fit: cover; border-radius: 50%; margin: 0 auto 1rem; }
+.auth-kicker { margin: 0; text-align: center; color: var(--accent); font-size: .72rem; font-weight: 800; letter-spacing: .16em; }
+.auth-card h1 { margin: .35rem 0 .5rem; text-align: center; font-size: 1.8rem; }
+.auth-description { margin: 0 0 1.5rem; color: var(--dim); text-align: center; line-height: 1.5; font-size: .92rem; }
+.auth-card label { display: block; margin: .9rem 0 .4rem; font-weight: 700; font-size: .88rem; }
+.auth-card input { width: 100%; min-height: 2.9rem; padding: .75rem .85rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--bg); color: var(--text); font: inherit; }
+.auth-card .submit-btn { width: 100%; margin-top: 1.2rem; }
+.auth-secondary { display: block; margin: .9rem auto 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; }
+.auth-message { min-height: 1.25rem; margin: 1rem 0 0; color: var(--green); text-align: center; font-size: .85rem; line-height: 1.4; overflow-wrap: anywhere; }
+.auth-message.is-error { color: var(--red); }
+.auth-card button:disabled { opacity: .6; cursor: wait; }
+
+.signout-btn { margin-top: .75rem; padding: .45rem .8rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); color: var(--dim); font: inherit; font-size: .78rem; font-weight: 700; }
+.signout-btn:hover { color: var(--text); border-color: var(--accent); }

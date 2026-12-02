@@ -1,11 +1,18 @@
 /* ============================================================
-   JS Creative Studio — Organizador de Proyectos (lógica)
-   Los proyectos se guardan en el navegador con localStorage,
-   así al abrir index.html de nuevo siguen ahí, en ese equipo.
-   ============================================================ */
+   JS Creative Studio — Mis Pendientes
+   Sincronización multi-dispositivo mediante Supabase Auth + DB.
+   ============================================================
+*/
 "use strict";
 
+var SUPABASE_URL = "https://efvlzzxpxhkkipdqqpgx.supabase.co";
+var SUPABASE_PUBLISHABLE_KEY = "sb_publishable_PlayD3ZOBifpCEz-nO-p0A_KbdZHWk2";
 var STORAGE_KEY = "js-creative-studio-proyectos-v1";
+var supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+var currentUser = null;
+var cloudReady = false;
+var savingQueue = Promise.resolve();
+var syncTimer = null;
 
 /* ---------- Iconos SVG en línea ---------- */
 function svgIcon(paths, cls) {
@@ -97,17 +104,108 @@ function esc(s) {
 
 /* ---------- Estado y guardado ---------- */
 var projects = [];
+var localProjects = [];
 try {
   var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-  if (Array.isArray(saved)) projects = saved;
-} catch (e) { projects = []; }
-var nextId = projects.reduce(function (m, p) { return Math.max(m, p.id || 0); }, 0) + 1;
+  if (Array.isArray(saved)) localProjects = saved;
+} catch (e) { localProjects = []; }
+var nextId = Math.max(Date.now(), localProjects.reduce(function (m, p) { return Math.max(m, Number(p.id) || 0); }, 0) + 1);
 var tab = "activos", typeFilter = "todos", search = "";
 var editingId = null, formType = "web", formPriority = "media", formStatus = "pendiente";
 var confirmingId = null;
 
-function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projects)); } catch (e) { } }
+function saveLocal() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projects)); } catch (e) { } }
+function save() {
+  saveLocal();
+  if (!cloudReady || !currentUser) return Promise.resolve();
+  var snapshot = projects.slice();
+  savingQueue = savingQueue.catch(function () {}).then(async function () {
+    var rows = snapshot.map(toDbProject);
+    if (!rows.length) return;
+    var result = await supabase.from("projects").upsert(rows, { onConflict: "user_id,id" });
+    if (result.error) throw result.error;
+  });
+  return savingQueue.catch(function (err) { showMessage("No se pudo sincronizar: " + err.message, true); throw err; });
+}
 function $(id) { return document.getElementById(id); }
+function showMessage(message, isError) {
+  var el = $("authMessage");
+  if (el) { el.textContent = message || ""; el.classList.toggle("is-error", !!isError); }
+}
+function toDbProject(p) {
+  return { id: Number(p.id), user_id: currentUser.id, title: p.title, client: p.client || "", type: p.type,
+    due_date: p.dueDate || null, priority: p.priority || "media", status: p.status || "pendiente", notes: p.notes || "" };
+}
+function fromDbProject(p) {
+  return { id: Number(p.id), title: p.title, client: p.client || "", type: p.type,
+    dueDate: p.due_date || null, priority: p.priority || "media", status: p.status || "pendiente", notes: p.notes || "" };
+}
+async function loadCloudProjects() {
+  var result = await supabase.from("projects").select("id,title,client,type,due_date,priority,status,notes").eq("user_id", currentUser.id).order("id", { ascending: true });
+  if (result.error) throw result.error;
+  var cloudProjects = (result.data || []).map(fromDbProject);
+  // Primera migración: conserva los registros locales y evita duplicar IDs existentes.
+  var migratedKey = "mis-pendientes-local-migrated";
+  if (localProjects.length && localStorage.getItem(migratedKey) !== "yes") {
+    var existingIds = new Set(cloudProjects.map(function (p) { return String(p.id); }));
+    var toMigrate = localProjects.map(function (p) {
+      var copy = Object.assign({}, p);
+      if (existingIds.has(String(copy.id))) copy.id = Date.now() + Math.floor(Math.random() * 100000);
+      existingIds.add(String(copy.id));
+      return copy;
+    });
+    if (toMigrate.length) {
+      var inserted = await supabase.from("projects").insert(toMigrate.map(toDbProject));
+      if (inserted.error) throw inserted.error;
+      cloudProjects = cloudProjects.concat(toMigrate);
+    }
+    localStorage.setItem(migratedKey, "yes");
+  }
+  projects = cloudProjects;
+  nextId = Math.max(Date.now(), projects.reduce(function (m, p) { return Math.max(m, Number(p.id) || 0); }, 0) + 1);
+  saveLocal();
+  cloudReady = true;
+  render();
+}
+async function refreshCloudProjects() {
+  if (!currentUser || !cloudReady || document.hidden || !$("modal").hidden) return;
+  var result = await supabase.from("projects").select("id,title,client,type,due_date,priority,status,notes").eq("user_id", currentUser.id).order("id", { ascending: true });
+  if (result.error) return;
+  projects = (result.data || []).map(fromDbProject);
+  saveLocal();
+  render();
+}
+async function enterApp(user) {
+  currentUser = user;
+  $("authScreen").hidden = true;
+  $("appShell").hidden = false;
+  showMessage("");
+  try {
+    await loadCloudProjects();
+    if (syncTimer) clearInterval(syncTimer);
+    syncTimer = setInterval(refreshCloudProjects, 10000);
+  }
+  catch (err) {
+    cloudReady = false;
+    $("appShell").hidden = true;
+    $("authScreen").hidden = false;
+    showMessage("No se pudieron cargar tus proyectos: " + err.message, true);
+  }
+}
+async function initializeAuth() {
+  var sessionResult = await supabase.auth.getSession();
+  if (sessionResult.error) { showMessage(sessionResult.error.message, true); return; }
+  if (sessionResult.data.session) await enterApp(sessionResult.data.session.user);
+  supabase.auth.onAuthStateChange(function (event, session) {
+    if (session && !currentUser) setTimeout(function () { enterApp(session.user); }, 0);
+    if (!session) {
+      if (syncTimer) clearInterval(syncTimer);
+      syncTimer = null; currentUser = null; cloudReady = false; projects = [];
+      $("appShell").hidden = true; $("authScreen").hidden = false;
+    }
+  });
+}
+
 
 function groupOf(p, today, weekEnd) {
   if (!p.dueDate) return "sinFecha";
@@ -304,7 +402,7 @@ function openForm(project) {
 function closeForm() { $("modal").hidden = true; editingId = null; }
 
 /* ---------- Eventos ---------- */
-document.addEventListener("click", function (e) {
+document.addEventListener("click", async function (e) {
   var chip = e.target.closest("[data-filter]");
   if (chip) { var f = chip.getAttribute("data-filter"); typeFilter = typeFilter === f && f !== "todos" ? "todos" : f; renderTypeFilters(); render(); return; }
   var tb = e.target.closest("[data-type]"); if (tb) { formType = tb.getAttribute("data-type"); renderFormSelectors(); return; }
@@ -318,12 +416,22 @@ document.addEventListener("click", function (e) {
   if (act === "clear") { search = ""; $("searchInput").value = ""; typeFilter = "todos"; renderTypeFilters(); render(); }
   if (act === "advance" && proj) {
     proj.status = proj.status === "pendiente" ? "en_proceso" : proj.status === "en_proceso" ? "entregado" : "pendiente";
-    save(); render();
+    try { await save(); } catch (err) { /* mensaje visible */ } render();
   }
   if (act === "edit" && proj) openForm(proj);
   if (act === "confirm-delete") { confirmingId = id; render(); }
   if (act === "cancel-delete") { confirmingId = null; render(); }
-  if (act === "delete") { projects = projects.filter(function (p) { return p.id !== id; }); confirmingId = null; save(); render(); }
+  if (act === "delete") {
+    projects = projects.filter(function (p) { return p.id !== id; }); confirmingId = null;
+    if (cloudReady && currentUser) {
+      var removed = await supabase.from("projects").delete().eq("user_id", currentUser.id).eq("id", id);
+      if (removed.error) { showMessage("No se pudo borrar: " + removed.error.message, true); await loadCloudProjects(); return; }
+    }
+    saveLocal(); render();
+  }
+});
+$("signOutBtn").addEventListener("click", async function () {
+  await supabase.auth.signOut();
 });
 $("searchInput").addEventListener("input", function (e) { search = e.target.value; render(); });
 $("tabActivos").addEventListener("click", function () { tab = "activos"; render(); });
@@ -331,7 +439,7 @@ $("tabEntregados").addEventListener("click", function () { tab = "entregados"; r
 $("newProjectBtn").addEventListener("click", function () { openForm(null); });
 $("closeFormBtn").addEventListener("click", closeForm);
 $("modalBackdrop").addEventListener("click", closeForm);
-$("projectForm").addEventListener("submit", function (e) {
+$("projectForm").addEventListener("submit", async function (e) {
   e.preventDefault();
   var title = $("fTitle").value.trim();
   if (!title) { $("titleError").hidden = false; return; }
@@ -346,10 +454,33 @@ $("projectForm").addEventListener("submit", function (e) {
     fields.status = "pendiente";
     projects.push(Object.assign({ id: nextId++ }, fields));
   }
-  save(); closeForm(); render();
+  try { await save(); closeForm(); render(); }
+  catch (err) { /* el error de sincronización ya se muestra */ }
+});
+
+/* ---------- Acceso ---------- */
+$("authForm").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  var email = $("authEmail").value.trim(), password = $("authPassword").value;
+  $("authSubmit").disabled = true;
+  showMessage("Conectando...");
+  var result = await supabase.auth.signInWithPassword({ email: email, password: password });
+  $("authSubmit").disabled = false;
+  if (result.error) { showMessage(result.error.message, true); return; }
+  await enterApp(result.data.user);
+});
+$("createAccountBtn").addEventListener("click", async function () {
+  var email = $("authEmail").value.trim(), password = $("authPassword").value;
+  if (!email || password.length < 6) { showMessage("Escribe tu correo y una contraseña de al menos 6 caracteres.", true); return; }
+  showMessage("Creando cuenta...");
+  var result = await supabase.auth.signUp({ email: email, password: password });
+  if (result.error) { showMessage(result.error.message, true); return; }
+  if (result.data.session) await enterApp(result.data.user);
+  else showMessage("Cuenta creada. Revisa tu correo para confirmar el registro y después inicia sesión.");
 });
 
 /* ---------- Arranque ---------- */
 renderServices();
 renderTypeFilters();
 render();
+initializeAuth();
